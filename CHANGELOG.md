@@ -10,6 +10,9 @@ Neue Einträge kommen unter „Unveröffentlicht“; `python tools/version.py mi
 
 ## [Unveröffentlicht]
 
+### Neu
+- Umgebungsvariable `YTMP3_ALLOWED_HOSTS`: Zugriff auf den Container über die IP oder den Namen eines NAS/Servers im Heimnetz (bisher nur `localhost`, sonst „Forbidden“)
+
 ## [1.1.0] – 2026-11-28
 
 ### Neu

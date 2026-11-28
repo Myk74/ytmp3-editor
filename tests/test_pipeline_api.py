@@ -143,3 +143,15 @@ def test_rename_tool(client, short_files, tmp_path):
     assert (tmp_path / "Band" / "07 Titel.mp3").exists() and not f.exists()
     client.post("/api/rename/undo", headers=H())
     assert f.exists()
+
+
+def test_allowed_hosts_from_env(state, monkeypatch):
+    from ytmp3.server import allowed_hosts_from_env
+
+    monkeypatch.setenv("YTMP3_ALLOWED_HOSTS", "192.168.1.11, NAS.local")
+    hosts = allowed_hosts_from_env()
+    assert hosts == ("127.0.0.1", "localhost", "192.168.1.11", "nas.local")
+    c = TestClient(create_app(state, TOKEN, allowed_hosts=hosts))
+    assert c.get("/", headers={"host": "192.168.1.11:8765"}).status_code == 200
+    assert c.get("/", headers={"host": "nas.local:8765"}).status_code == 200
+    assert c.get("/", headers={"host": "evil.example:8765"}).status_code == 403

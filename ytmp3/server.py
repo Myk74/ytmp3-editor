@@ -203,13 +203,22 @@ def _search_dirs(query: str, path: str = "", budget: float = 8.0, limit: int = 6
     return {"results": results, "truncated": False, "timed_out": timed_out}
 
 
-def create_app(state: AppState, token: str, allowed_hosts: tuple[str, ...] = ("127.0.0.1", "localhost")) -> FastAPI:
+LOCAL_HOSTS = ("127.0.0.1", "localhost")
+
+
+def allowed_hosts_from_env() -> tuple[str, ...]:
+    """Erlaubte Host-Namen: lokal plus YTMP3_ALLOWED_HOSTS (z. B. „192.168.1.11,nas.local“ für Zugriff im Netzwerk)."""
+    extra = os.environ.get("YTMP3_ALLOWED_HOSTS", "").replace(";", ",").replace(" ", ",")
+    return LOCAL_HOSTS + tuple(h.strip().lower().strip("[]") for h in extra.split(",") if h.strip())
+
+
+def create_app(state: AppState, token: str, allowed_hosts: tuple[str, ...] = LOCAL_HOSTS) -> FastAPI:
     app = FastAPI(title=APP_NAME, version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     web = web_dir()
 
     @app.middleware("http")
     async def guard(request: Request, call_next):  # type: ignore[no-untyped-def]
-        host = (request.headers.get("host") or "").rsplit(":", 1)[0].strip("[]")
+        host = (request.headers.get("host") or "").rsplit(":", 1)[0].strip("[]").lower()
         if allowed_hosts and host not in allowed_hosts:
             return Response("Forbidden", status_code=403)
         if request.url.path.startswith("/api/"):

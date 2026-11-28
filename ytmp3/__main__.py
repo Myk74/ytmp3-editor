@@ -206,12 +206,12 @@ def main() -> None:
 
     import uvicorn
 
-    from .server import AppState, create_app
+    from .server import AppState, allowed_hosts_from_env, create_app
 
     token = secrets.token_urlsafe(24)
     state = AppState()
     state.auto_update_ytdlp()
-    app = create_app(state, token)
+    app = create_app(state, token, allowed_hosts=allowed_hosts_from_env())
     port = args.port or _free_port()
     config = uvicorn.Config(app, host=args.host, port=port, log_level="warning", access_log=False)
     server = uvicorn.Server(config)

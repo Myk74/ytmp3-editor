@@ -158,6 +158,17 @@ docker compose pull && docker compose up -d   # auf die neueste Version aktualis
 docker compose down         # beenden
 ```
 
+**Auf einem NAS oder Server im Heimnetz** (z. B. Synology): Port für das Netzwerk freigeben und die Adresse des Servers erlauben – sonst antwortet die App aus Sicherheitsgründen mit „Forbidden“:
+
+```yaml
+    ports:
+      - "8765:8765"
+    environment:
+      YTMP3_ALLOWED_HOSTS: 192.168.1.50   # IP oder Name des Servers, mehrere mit Komma
+```
+
+Die Oberfläche ist dann unter `http://192.168.1.50:8765/` erreichbar – für **alle Geräte im Netzwerk** und ohne Anmeldung. Nur im eigenen, vertrauenswürdigen Netz verwenden, nicht ins Internet freigeben.
+
 Ohne Compose: `docker run -d -p 127.0.0.1:8765:8765 -v ytmp3-data:/data -v "F:/:/host/F" ghcr.io/myk74/ytmp3-editor:latest`
 
 Das Image entsteht automatisch über GitHub Actions (`.github/workflows/docker.yml`), sobald ein Versions-Tag `vX.Y.Z` hochgeladen wird – lokal ist dafür kein Docker nötig. Für Docker Hub müssen im GitHub-Repository die Variable `DOCKERHUB_USERNAME` und das Secret `DOCKERHUB_TOKEN` (Docker-Hub-Zugriffstoken) gesetzt sein.
