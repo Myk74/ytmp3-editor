@@ -67,6 +67,7 @@ const P = {
   split: '<path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.2-2.8L3 3"/><path d="m15 9 6-6"/>',
   rename: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
   more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   profile: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>',
   headphones: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/>',
 };
@@ -219,7 +220,10 @@ export function initTooltips() {
     tip.style.top = top + "px";
   };
 
-  document.addEventListener("mouseover", (e) => {
+  // Maus: nach kurzem Verweilen anzeigen. Touch: kein Hover – Tooltip per langem Drücken (0,5 s),
+  // er verschwindet nach dem Loslassen von selbst. So bleibt nach einem Tipp kein Tooltip „hängen“.
+  document.addEventListener("pointerover", (e) => {
+    if (e.pointerType !== "mouse") return;
     const el = e.target.closest?.("[data-tip]");
     if (el === current) return;
     hide();
@@ -227,8 +231,33 @@ export function initTooltips() {
     current = el;
     timer = setTimeout(() => current === el && show(el), 380);
   });
-  document.addEventListener("mousedown", hide, true);
+  let pressTimer = null;
+  let pressShown = false;
+  document.addEventListener("pointerdown", (e) => {
+    hide();
+    if (e.pointerType === "mouse") return;
+    const el = e.target.closest?.("[data-tip]");
+    if (!el) return;
+    pressShown = false;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => { current = el; show(el); pressShown = true; }, 500);
+  }, true);
+  const endPress = () => {
+    clearTimeout(pressTimer);
+    if (pressShown) timer = setTimeout(hide, 1600);
+  };
+  document.addEventListener("pointerup", endPress, true);
+  document.addEventListener("pointercancel", endPress, true);
+  // Nach langem Drücken kein Klick auslösen (der Nutzer wollte nur die Erklärung sehen)
+  document.addEventListener("click", (e) => {
+    if (pressShown) { e.preventDefault(); e.stopPropagation(); pressShown = false; }
+  }, true);
+  // Kein Kontextmenü/Textauswahl beim langen Drücken auf Schaltflächen
+  document.addEventListener("contextmenu", (e) => {
+    if (e.pointerType !== "mouse" && e.target.closest?.("[data-tip]")) e.preventDefault();
+  });
   document.addEventListener("wheel", hide, { passive: true, capture: true });
+  document.addEventListener("scroll", hide, { passive: true, capture: true });
   document.addEventListener("keydown", hide, true);
 }
 

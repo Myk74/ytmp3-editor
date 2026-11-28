@@ -94,9 +94,12 @@ export function mountEditor(root, job, ctx, { onConfirmed }) {
   const redoBtn = tb("redo", "Wiederholen", doRedo, "Strg+Y");
   toolbar.append(undoBtn, redoBtn, h("span.grow"), tb("keyboard", "Tastenkürzel", showShortcuts, "?"));
   const wfHost = h("div");
+  const howTo = matchMedia("(hover: none)").matches
+    ? "Tippen = Springen · Marke ziehen = Verschieben · Wischen = Verschieben der Ansicht · Doppeltippen = Marke setzen · Zwei Finger = Zoom"
+    : "Klicken = Springen · Ziehen = Verschieben · Doppelklick = Marke setzen · Strg + Mausrad = Zoom · Alt beim Ziehen = ohne Einrasten";
   const legend = h("div.wf-legend", {
     html: `<span><i style="background:#22c55e"></i>sicher (≥ ${thr} %)</span><span><i style="background:#f59e0b"></i>unsicher</span><span><i style="background:#ef4444"></i>sehr unsicher / Ende</span>
-    <span><i style="background:rgba(148,163,184,.5)"></i>Stille</span><span class="faint">Klicken = Springen · Ziehen = Verschieben · Doppelklick = Marke setzen · Strg + Mausrad = Zoom · Alt beim Ziehen = ohne Einrasten</span>`,
+    <span><i style="background:rgba(148,163,184,.5)"></i>Stille</span><span class="faint">${howTo}</span>`,
   });
   waveCard.append(toolbar, wfHost, legend);
   wrap.appendChild(waveCard);

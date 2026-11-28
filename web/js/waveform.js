@@ -45,8 +45,9 @@ export class Waveform {
   destroy() {
     this._ro.disconnect();
     cancelAnimationFrame(this._raf);
-    window.removeEventListener("mousemove", this._onWinMove);
-    window.removeEventListener("mouseup", this._onWinUp);
+    window.removeEventListener("pointermove", this._onWinMove);
+    window.removeEventListener("pointerup", this._onWinUp);
+    window.removeEventListener("pointercancel", this._onWinUp);
   }
 
   setData({ peaks, rate, duration, silences }) {
@@ -296,8 +297,8 @@ export class Waveform {
   }
 
   // ---------------------------------------------------------------- Interaktion
-  _hit(x) {
-    let best = -1, bestD = 7;
+  _hit(x, touch = false) {
+    let best = -1, bestD = touch ? 18 : 7; // Finger sind ungenauer als der Mauszeiger
     this.markers.forEach((m, i) => {
       const d = Math.abs(this.tToX(m.t) - x);
       if (d <= bestD) { bestD = d; best = i; }
@@ -325,22 +326,55 @@ export class Waveform {
     const main = this.mainEl;
     let drag = null;
 
-    main.addEventListener("mousedown", (e) => {
-      if (e.button !== 0) return;
+    // Maus, Finger und Stift über Pointer-Events. Zwei Finger = Zoom (Pinch) und Verschieben.
+    const touches = new Map();
+    let pinch = null;
+    let lastTap = { t: 0, x: 0 };
+
+    const startPinch = () => {
+      const [a, b] = [...touches.values()];
+      const rect = main.getBoundingClientRect();
+      const mid = (a.x + b.x) / 2 - rect.left;
+      pinch = { d0: Math.max(20, Math.abs(a.x - b.x)), span0: this.view.span, tMid: this.xToT(mid), mid0: mid };
+      if (drag?.type === "marker" && drag.moved) this.opts.onCommit?.(drag.i, this.markers[drag.i].t, drag.startT);
+      drag = null;
+    };
+
+    main.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const touch = e.pointerType !== "mouse";
+      if (touch) {
+        touches.set(e.pointerId, { x: e.clientX });
+        if (touches.size === 2) { startPinch(); e.preventDefault(); return; }
+        if (touches.size > 2) return;
+      }
       const rect = main.getBoundingClientRect();
       const x = e.clientX - rect.left;
-      const i = this._hit(x);
+      const i = this._hit(x, touch);
       if (i >= 0) {
         drag = { type: "marker", i, startT: this.markers[i].t, moved: false };
         this.select(i, false);
         this.opts.onSelect?.(i);
       } else {
-        drag = { type: "pan", x0: e.clientX, start0: this.view.start, moved: false };
+        drag = { type: "pan", x0: e.clientX, start0: this.view.start, moved: false, touch };
       }
       e.preventDefault();
     });
 
     this._onWinMove = (e) => {
+      if (touches.has(e.pointerId)) touches.get(e.pointerId).x = e.clientX;
+      if (pinch && touches.size >= 2) {
+        const [a, b] = [...touches.values()];
+        const rect = main.getBoundingClientRect();
+        const d = Math.max(20, Math.abs(a.x - b.x));
+        const mid = (a.x + b.x) / 2 - rect.left;
+        const span = Math.max(2, Math.min(this.duration, pinch.span0 * (pinch.d0 / d)));
+        this.view.span = span;
+        this.view.start = pinch.tMid - (mid / this.width) * span;
+        this.clampView();
+        this.draw();
+        return;
+      }
       if (!drag) return;
       const rect = main.getBoundingClientRect();
       const x = e.clientX - rect.left;
@@ -372,18 +406,34 @@ export class Waveform {
       }
     };
     this._onWinUp = (e) => {
+      const wasTouch = touches.delete(e.pointerId);
+      if (pinch) {
+        if (touches.size < 2) pinch = null;
+        if (touches.size === 0) drag = null;
+        return;
+      }
       if (!drag) return;
       const rect = main.getBoundingClientRect();
       if (drag.type === "marker" && drag.moved) this.opts.onCommit?.(drag.i, this.markers[drag.i].t, drag.startT);
-      if (drag.type === "pan" && !drag.moved) {
-        const t = Math.max(0, Math.min(this.duration, this.xToT(e.clientX - rect.left)));
-        this.opts.onSeek?.(t);
+      if (drag.type === "pan" && !drag.moved && e.type !== "pointercancel") {
+        const x = e.clientX - rect.left;
+        const t = Math.max(0, Math.min(this.duration, this.xToT(x)));
+        // Doppeltippen (Touch) = neue Marke, wie Doppelklick mit der Maus
+        const now = performance.now();
+        if (wasTouch && now - lastTap.t < 350 && Math.abs(x - lastTap.x) < 30) {
+          lastTap = { t: 0, x: 0 };
+          if (this._hit(x, true) < 0) this.opts.onAdd?.(t);
+        } else {
+          if (wasTouch) lastTap = { t: now, x };
+          this.opts.onSeek?.(t);
+        }
       }
       main.classList.remove("grabbing");
       drag = null;
     };
-    window.addEventListener("mousemove", this._onWinMove);
-    window.addEventListener("mouseup", this._onWinUp);
+    window.addEventListener("pointermove", this._onWinMove);
+    window.addEventListener("pointerup", this._onWinUp);
+    window.addEventListener("pointercancel", this._onWinUp);
 
     main.addEventListener("dblclick", (e) => {
       const rect = main.getBoundingClientRect();
@@ -392,7 +442,8 @@ export class Waveform {
       this.opts.onAdd?.(this.xToT(x));
     });
 
-    main.addEventListener("mousemove", (e) => {
+    main.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return; // Zeitanzeige unter dem Zeiger nur mit Maus
       const rect = main.getBoundingClientRect();
       const x = e.clientX - rect.left;
       this.hoverX = x;
@@ -417,7 +468,7 @@ export class Waveform {
       }
     }, { passive: false });
 
-    this.ovEl.addEventListener("mousedown", (e) => {
+    this.ovEl.addEventListener("pointerdown", (e) => {
       drag = { type: "overview" };
       this._overviewTo(e.clientX);
       e.preventDefault();

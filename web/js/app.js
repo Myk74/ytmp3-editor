@@ -67,6 +67,7 @@ function applyTheme() {
   if (theme === "auto") theme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
   document.documentElement.dataset.theme = theme;
   document.documentElement.classList.toggle("no-anim", g.animations === false);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0d0f15" : "#f4f5fa");
   const tb = document.getElementById("theme-toggle");
   if (tb) tb.innerHTML = icon(theme === "dark" ? "sun" : "moon");
 }
@@ -77,11 +78,38 @@ function buildNav() {
   const nav = document.getElementById("nav");
   for (const item of NAV) {
     if (item.sep) { nav.appendChild(h("div.nav-sep")); continue; }
-    const el = h("button.nav-item", { type: "button", "data-tip": item.tip, onclick: () => go(item.id) });
+    const el = h("button.nav-item", { type: "button", "data-tip": item.tip, onclick: () => { closeDrawer(); go(item.id); } });
     el.innerHTML = `${icon(item.icon)}<span>${esc(item.label)}</span>`;
     nav.appendChild(el);
     navEls[item.id] = el;
   }
+}
+
+// Mobil/Tablet: Navigation als ausklappbares Menü (Seitenleiste wird zur Schublade)
+function openDrawer() {
+  document.body.classList.add("drawer-open");
+  document.getElementById("menu-btn").setAttribute("aria-expanded", "true");
+  setTimeout(() => setActiveNav(ROUTES[parseHash().route].nav), 30);
+}
+function closeDrawer() {
+  document.body.classList.remove("drawer-open");
+  document.getElementById("menu-btn")?.setAttribute("aria-expanded", "false");
+}
+function initDrawer() {
+  const btn = document.getElementById("menu-btn");
+  btn.innerHTML = icon("menu");
+  btn.addEventListener("click", () => (document.body.classList.contains("drawer-open") ? closeDrawer() : openDrawer()));
+  document.getElementById("drawer-backdrop").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("drawer-open")) closeDrawer(); });
+  // Wischen nach links schließt das Menü
+  const side = document.querySelector(".sidebar");
+  let x0 = null;
+  side.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  side.addEventListener("touchend", (e) => {
+    if (x0 !== null && e.changedTouches[0].clientX - x0 < -60) closeDrawer();
+    x0 = null;
+  }, { passive: true });
+  matchMedia("(min-width: 901px)").addEventListener("change", (e) => e.matches && closeDrawer());
 }
 
 function setActiveNav(id) {
@@ -251,6 +279,8 @@ async function boot() {
   initTooltips();
   initRipple();
   buildNav();
+  initDrawer();
+  if (matchMedia("(hover: none)").matches) document.documentElement.classList.add("touch");
   document.getElementById("version").textContent = "v" + (window.APP_VERSION || "");
   document.getElementById("shortcuts-btn").innerHTML = icon("keyboard");
   document.getElementById("shortcuts-btn").addEventListener("click", showShortcuts);

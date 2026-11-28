@@ -10,6 +10,12 @@ Neue Einträge kommen unter „Unveröffentlicht“; `python tools/version.py mi
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Für Handy und Tablet optimiert:** Navigation als ausklappbares Menü (☰, Wischen nach links schließt es), auf Tablets im Querformat schmale Symbolleiste; alle Seiten ohne seitliches Scrollen; Dialoge als Blatt von unten; größere Tippflächen; Eingabefelder ohne automatisches Hineinzoomen (iPhone); Rücksicht auf Notch und Home-Leiste
+- **Wellenform per Finger:** Tippen = Springen, Marke ziehen, Wischen verschiebt die Ansicht, Doppeltippen setzt eine Marke, zwei Finger zoomen; Marken sind mit dem Finger leichter zu greifen
+- Tooltips auf Touch-Geräten per langem Drücken statt Hover; Aktionen, die am PC erst beim Überfahren erscheinen, sind auf Touch-Geräten immer sichtbar
+- Statusleiste des Handys passt sich dem hellen/dunklen Design an; „Zum Startbildschirm hinzufügen“ öffnet die App ohne Browserleiste
+
 ## [1.2.1] – 2026-11-28
 
 ### Behoben
