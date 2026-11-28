@@ -10,6 +10,9 @@ Neue Einträge kommen unter „Unveröffentlicht“; `python tools/version.py mi
 
 ## [Unveröffentlicht]
 
+### Behoben
+- Docker: Das Protokoll meldete beim Start „läuft unter http://127.0.0.1:8765/“, obwohl der Dienst im ganzen Netzwerk erreichbar ist; jetzt steht dort der Port mit Hinweis auf die Server-Adresse
+
 ## [1.2.0] – 2026-11-28
 
 ### Geändert

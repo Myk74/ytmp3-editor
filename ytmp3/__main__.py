@@ -222,7 +222,10 @@ def main() -> None:
             break
         time.sleep(0.05)
     url = f"http://127.0.0.1:{port}/"
-    print(f"{APP_NAME} {__version__} läuft unter {url}")
+    if args.host in ("0.0.0.0", "::", ""):
+        print(f"{APP_NAME} {__version__} läuft auf Port {port} – im Browser: http://<IP-oder-Name-des-Servers>:{port}/")
+    else:
+        print(f"{APP_NAME} {__version__} läuft unter http://{args.host}:{port}/")
 
     def stop() -> None:
         state.jobs.shutdown()
