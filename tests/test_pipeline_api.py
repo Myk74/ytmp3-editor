@@ -145,11 +145,27 @@ def test_rename_tool(client, short_files, tmp_path):
     assert f.exists()
 
 
-def test_allowed_hosts_from_env(state, monkeypatch):
-    from ytmp3.server import allowed_hosts_from_env
+def test_allowed_hosts_server_mode_is_open(state, monkeypatch):
+    """Container/NAS (--host 0.0.0.0): jede Adresse, Gerätename und Reverse-Proxy-Domain funktioniert."""
+    from ytmp3.server import allowed_hosts_for
+
+    monkeypatch.delenv("YTMP3_ALLOWED_HOSTS", raising=False)
+    assert allowed_hosts_for("0.0.0.0") == ()
+    c = TestClient(create_app(state, TOKEN, allowed_hosts=allowed_hosts_for("0.0.0.0")))
+    for host in ("192.168.1.11:8765", "sheponology:8765", "ytmp3.example.synology.me"):
+        assert c.get("/", headers={"host": host}).status_code == 200
+    monkeypatch.setenv("YTMP3_ALLOWED_HOSTS", "*")
+    assert allowed_hosts_for("0.0.0.0") == ()
+    # Desktop-Programm bleibt geschützt
+    monkeypatch.delenv("YTMP3_ALLOWED_HOSTS")
+    assert allowed_hosts_for("127.0.0.1") == ("127.0.0.1", "localhost")
+
+
+def test_allowed_hosts_optional_restriction(state, monkeypatch):
+    from ytmp3.server import allowed_hosts_for
 
     monkeypatch.setenv("YTMP3_ALLOWED_HOSTS", "192.168.1.11, NAS.local")
-    hosts = allowed_hosts_from_env()
+    hosts = allowed_hosts_for("0.0.0.0")
     assert hosts == ("127.0.0.1", "localhost", "192.168.1.11", "nas.local")
     c = TestClient(create_app(state, TOKEN, allowed_hosts=hosts))
     assert c.get("/", headers={"host": "192.168.1.11:8765"}).status_code == 200

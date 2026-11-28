@@ -21,7 +21,7 @@ from .errors import AppError
 from .ffmpeg_util import ffmpeg_version, find_ffmpeg, set_ffmpeg_override
 from .history import History
 from .jobs import STEPS, JobManager
-from .paths import THIS_PC, app_data_dir, container_to_host, drive_label, host_root, host_to_container, local_data_dir, logs_dir, web_dir
+from .paths import THIS_PC, app_data_dir, container_to_host, default_music_dir, drive_label, host_root, host_to_container, local_data_dir, logs_dir, web_dir
 from .tagger import FIELD_KEYS, FIELD_LABELS
 from .tagtools import ToolSession, scan_folder, transform_texts
 from .templates import PLACEHOLDERS, unknown_placeholders
@@ -93,6 +93,10 @@ def _list_dirs(path: str) -> dict[str, Any]:
         roots.insert(0, {"name": THIS_PC, "path": ""})
     elif root is not None:
         roots = [{"name": str(root), "path": str(root)}]
+    elif os.environ.get("YTMP3_CONTAINER") == "1":
+        # Docker: normale Linux-Pfade, Start im Musikordner (/music)
+        music = default_music_dir()
+        roots = ([{"name": "Musik", "path": str(music)}] if music.is_dir() else []) + [{"name": "/", "path": "/"}]
     elif os.name == "nt":
         import string
 
@@ -206,10 +210,21 @@ def _search_dirs(query: str, path: str = "", budget: float = 8.0, limit: int = 6
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 
 
-def allowed_hosts_from_env() -> tuple[str, ...]:
-    """Erlaubte Host-Namen: lokal plus YTMP3_ALLOWED_HOSTS (z. B. „192.168.1.11,nas.local“ für Zugriff im Netzwerk)."""
+def allowed_hosts_for(bind_host: str) -> tuple[str, ...]:
+    """Erlaubte Host-Namen je nach Betriebsart. Leeres Tupel = keine Prüfung.
+
+    - Desktop-Programm (Dienst nur auf 127.0.0.1): nur 127.0.0.1/localhost – schützt davor, dass fremde
+      Webseiten über DNS-Rebinding die lokale App fernsteuern.
+    - Server/Container (z. B. --host 0.0.0.0 auf einem NAS): keine Einschränkung, damit Zugriff über IP,
+      Gerätenamen, Handy und Reverse-Proxy funktioniert. Optional mit YTMP3_ALLOWED_HOSTS einschränkbar.
+    """
     extra = os.environ.get("YTMP3_ALLOWED_HOSTS", "").replace(";", ",").replace(" ", ",")
-    return LOCAL_HOSTS + tuple(h.strip().lower().strip("[]") for h in extra.split(",") if h.strip())
+    listed = tuple(h.strip().lower().strip("[]") for h in extra.split(",") if h.strip())
+    if bind_host in ("127.0.0.1", "localhost", "::1"):
+        return LOCAL_HOSTS + listed
+    if not listed or "*" in listed:
+        return ()
+    return LOCAL_HOSTS + listed
 
 
 def create_app(state: AppState, token: str, allowed_hosts: tuple[str, ...] = LOCAL_HOSTS) -> FastAPI:

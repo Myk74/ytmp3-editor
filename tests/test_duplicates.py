@@ -302,3 +302,16 @@ def test_named_host_folders(client, monkeypatch, tmp_path):
     assert paths.drive_label("F") == "F:" and paths.drive_label("Musik") == "Musik"
     monkeypatch.setenv("YTMP3_HOST_ROOT", str(host))
     assert paths.host_to_container("musik:\\YTMP3").replace("\\", "/").endswith("/Musik/YTMP3")
+
+
+def test_container_uses_plain_linux_paths(client, monkeypatch, tmp_path):
+    """Reiner Docker-Betrieb: ohne YTMP3_HOST_ROOT keine Laufwerksanzeige, Start im Musikordner."""
+    music = tmp_path / "music"
+    (music / "Album").mkdir(parents=True)
+    monkeypatch.delenv("YTMP3_HOST_ROOT", raising=False)
+    monkeypatch.delenv("YTMP3_BROWSE_ROOT", raising=False)
+    monkeypatch.setenv("YTMP3_CONTAINER", "1")
+    monkeypatch.setenv("YTMP3_MUSIC_DIR", str(music))
+    body = client.get("/api/fs/list", headers=H(), params={"path": ""}).json()
+    assert body["roots"][0] == {"name": "Musik", "path": str(music)}
+    assert body["path"] == str(music) and [d["name"] for d in body["dirs"]] == ["Album"]

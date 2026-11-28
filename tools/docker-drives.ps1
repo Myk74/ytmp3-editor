@@ -29,6 +29,8 @@ $lines += '      - type: bind'
 $lines += '        source: ' + (Q $profileDir)
 $lines += '        target: ' + (Q ('/host/C/' + $profileRel))
 $lines += '    environment:'
+$lines += '      YTMP3_HOST_ROOT: /host'
+$lines += '      YTMP3_BROWSE_ROOT: /host'
 $lines += '      YTMP3_MUSIC_DIR: ' + (Q ('/host/C/' + $profileRel + '/Music/YTMP3'))
 
 [System.IO.File]::WriteAllLines($out, [string[]]$lines)   # UTF-8 ohne BOM

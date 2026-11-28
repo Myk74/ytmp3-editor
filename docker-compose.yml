@@ -1,15 +1,10 @@
-# Start:  docker-start.bat  (erzeugt docker-compose.override.yml mit den Laufwerken des Rechners)
-# Die Laufwerke erscheinen im Container unter /host/<Buchstabe>, im Programm als Windows-Pfade (F:\Musik).
 services:
   ytmp3:
-    build: .
-    image: ytmp3-editor:latest
+    image: ghcr.io/myk74/ytmp3-editor:latest
     container_name: ytmp3-editor
     ports:
-      - "127.0.0.1:8765:8765"   # nur von diesem Rechner aus erreichbar
+      - "8765:8765"
     volumes:
-      - ytmp3-data:/data
+      - ./data:/data
+      - ./music:/music
     restart: unless-stopped
-
-volumes:
-  ytmp3-data:

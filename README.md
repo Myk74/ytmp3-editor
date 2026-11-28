@@ -107,70 +107,52 @@ Alle Schaltflächen haben Hover-Effekte und Tooltips; Seitenwechsel sind animier
 
 ## Docker
 
-Die App läuft auch als Container – die Oberfläche öffnet sich dann im Browser unter <http://localhost:8765/>. Voraussetzung: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
-
-```bat
-docker-start.bat          :: baut das Image, startet den Container, öffnet den Browser
-docker-start.bat stop     :: Container beenden
-```
-
-- Alle lokalen Laufwerke (außer C:) und der eigene Benutzerordner werden eingebunden (`tools\docker-drives.ps1` erzeugt dazu `docker-compose.override.yml`). Im Programm erscheinen sie als normale Windows-Pfade: Ordner über „Ordner wählen → Dieser PC“ auswählen oder z. B. `F:\Musik` direkt eintippen.
-- Neue Laufwerke? Einfach `docker-start.bat` erneut ausführen.
-- Einstellungen, Verlauf und Temp-Dateien liegen im Docker-Volume `ytmp3-data`.
-- Der Port ist nur von diesem Rechner aus erreichbar (`127.0.0.1:8765`). Papierkorb gibt es im Container nicht – dort stehen „Nach `_Duplikate` verschieben“ und „Endgültig löschen“ zur Wahl.
-- Dateien: `Dockerfile`, `docker-compose.yml`, `requirements-docker.txt`, `docker-start.bat`, `tools\docker-drives.ps1`.
-
-### Fertiges Image mit Docker Compose (ohne Quellcode)
-
-Zu jeder Version gibt es ein fertiges Image für `linux/amd64` und `linux/arm64`:
+Ein fertiges Image gibt es für `linux/amd64` und `linux/arm64` (z. B. Synology, Unraid, Raspberry Pi, jeder Linux-Server):
 
 | Registry | Image |
 |---|---|
 | GitHub | `ghcr.io/myk74/ytmp3-editor` |
 | Docker Hub | `docker.io/vikiller94/ytmp3-editor` |
 
-Tags: `latest`, `1.1`, `1.1.2` (je Version). Eine Datei `docker-compose.yml` in einem beliebigen Ordner anlegen:
+Tags: `latest`, `1.2`, `1.2.0` (je Version).
+
+### docker-compose.yml
 
 ```yaml
 services:
   ytmp3:
-    image: ghcr.io/myk74/ytmp3-editor:latest   # oder vikiller94/ytmp3-editor:latest
+    image: ghcr.io/myk74/ytmp3-editor:latest
     container_name: ytmp3-editor
     ports:
-      - "127.0.0.1:8765:8765"        # Oberfläche: http://localhost:8765/ (nur dieser Rechner)
+      - "8765:8765"
     volumes:
-      - ytmp3-data:/data             # Einstellungen, Verlauf, Temp-Dateien
-      # Ordner unter /host/<Name> einbinden. Ein Buchstabe erscheint als Laufwerk (F:\), ein Name als
-      # eigener Eintrag unter „Dieser PC“ (Musik → Musik:\YTMP3):
-      - "C:/Users/DeinName/Music:/host/C/Users/DeinName/Music"
-      - "F:/:/host/F"
-      # NAS/Linux: - "/volume1/music:/host/Musik"
-    environment:
-      YTMP3_MUSIC_DIR: /host/C/Users/DeinName/Music/YTMP3   # Standard-Zielordner
+      - ./data:/data
+      - ./music:/music
     restart: unless-stopped
-
-volumes:
-  ytmp3-data:
 ```
+
+| Pfad im Container | Inhalt |
+|---|---|
+| `/data` | Einstellungen, Profile, Verlauf, Temp-Dateien |
+| `/music` | Zielordner für fertige Tracks (Standard) |
+
+Weitere Ordner einfach zusätzlich einbinden, z. B. `- /volume1/music:/music` oder `- /mnt/archiv:/archiv` – im Programm sind sie über „Ordner wählen“ als normale Pfade (`/archiv/...`) auswählbar.
 
 ```bash
-docker compose up -d        # starten (lädt das Image beim ersten Mal)
+docker compose up -d                          # starten
 docker compose pull && docker compose up -d   # auf die neueste Version aktualisieren
-docker compose down         # beenden
+docker compose down                           # beenden
 ```
 
-**Auf einem NAS oder Server im Heimnetz** (z. B. Synology): Port für das Netzwerk freigeben und die Adresse des Servers erlauben – sonst antwortet die App aus Sicherheitsgründen mit „Forbidden“:
+Die Oberfläche ist danach unter `http://<IP-oder-Name-des-Servers>:8765/` erreichbar – von jedem Gerät im Netzwerk und auch über einen Reverse-Proxy (z. B. Synology). Ohne Compose:
 
-```yaml
-    ports:
-      - "8765:8765"
-    environment:
-      YTMP3_ALLOWED_HOSTS: 192.168.1.50   # IP oder Name des Servers, mehrere mit Komma
+```bash
+docker run -d --name ytmp3-editor -p 8765:8765 -v ./data:/data -v ./music:/music ghcr.io/myk74/ytmp3-editor:latest
 ```
 
-Die Oberfläche ist dann unter `http://192.168.1.50:8765/` erreichbar – für **alle Geräte im Netzwerk** und ohne Anmeldung. Nur im eigenen, vertrauenswürdigen Netz verwenden, nicht ins Internet freigeben.
+**Sicherheit:** Die App hat keine Anmeldung. Jeder, der die Adresse erreicht, kann herunterladen, Ordner durchsuchen und Dateien löschen. Nur im eigenen Netz betreiben; bei Freigabe ins Internet über einen Reverse-Proxy mit Zugriffsschutz (z. B. Synology-Zugriffskontrollprofil, Basic Auth) oder VPN. Optional lässt sich der Zugriff auf bestimmte Adressen beschränken: `YTMP3_ALLOWED_HOSTS: 192.168.1.50,nas.local`.
 
-Ohne Compose: `docker run -d -p 127.0.0.1:8765:8765 -v ytmp3-data:/data -v "F:/:/host/F" ghcr.io/myk74/ytmp3-editor:latest`
+Papierkorb gibt es im Container nicht – beim Entfernen von Duplikaten stehen „Nach `_Duplikate` verschieben“ und „Endgültig löschen“ zur Wahl.
 
 Das Image entsteht automatisch über GitHub Actions (`.github/workflows/docker.yml`), sobald ein Versions-Tag `vX.Y.Z` hochgeladen wird – lokal ist dafür kein Docker nötig. Für Docker Hub müssen im GitHub-Repository die Variable `DOCKERHUB_USERNAME` und das Secret `DOCKERHUB_TOKEN` (Docker-Hub-Zugriffstoken) gesetzt sein.
 
@@ -219,7 +201,7 @@ ytmp3/
   musicbrainz.py  Stufe 3: MusicBrainz-Suche/-Abgleich, Cover Art Archive
   pipeline.py     Gesamtablauf und Editor-Aktionen
   jobs.py         Warteschlange (ein Hintergrund-Thread, Aufträge überstehen einen Neustart)
-  server.py       lokale API (nur 127.0.0.1, Sitzungs-Token)
+  server.py       API (Desktop: nur 127.0.0.1; Docker: im Netzwerk erreichbar), Sitzungs-Token
   ytdlp_update.py yt-dlp in der installierten Version aktualisieren
 web/              Oberfläche (HTML/CSS/JS ohne Build-Schritt)
 tests/            pytest – synthetische Audiodateien, keine Netzwerkzugriffe
