@@ -66,6 +66,9 @@ def release_changelog(changelog: str, version: str, date: str) -> str:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):  # Windows-Konsole (cp1252) kennt „→“ nicht
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description="Versionsnummer von YTMP3 Editor anzeigen oder erhöhen")
     parser.add_argument("part", nargs="?", help="major, minor, patch oder eine Version X.Y.Z")
     parser.add_argument("--tag", action="store_true", help="Änderung committen und Git-Tag vX.Y.Z anlegen")
