@@ -10,6 +10,19 @@ Neue Einträge kommen unter „Unveröffentlicht“; `python tools/version.py mi
 
 ## [Unveröffentlicht]
 
+## [1.1.0] – 2026-11-28
+
+### Neu
+- **Duplikate finden** (neuer Menüpunkt): durchsucht einen Ordner nach doppelten und ähnlichen MP3-Dateien – gleicher Inhalt, gleiche Audiodaten mit anderen Tags, ähnlicher Klang (akustischer Fingerabdruck, erkennt auch andere Bitrate/Format), gleiche Tags, ähnlicher Dateiname. Ergebnis in Gruppen mit Empfehlung, welche Datei bleibt, Anhören direkt in der Liste, Entfernen nur nach Auswahl und Bestätigung (Papierkorb, Ordner `_Duplikate` mit Rückgängig oder endgültig)
+- **Docker:** `Dockerfile`, `docker-compose.yml` und `docker-start.bat` – die App läuft als Container, Oberfläche im Browser unter http://localhost:8765. Alle lokalen Laufwerke und der Benutzerordner sind eingebunden und werden als Windows-Pfade angezeigt
+- **Fertiges Docker-Image** auf `ghcr.io` und Docker Hub (`linux/amd64`, `linux/arm64`), automatisch gebaut über GitHub Actions; Docker-Compose-Anleitung in der README
+- Ordnerauswahl in der Oberfläche, wenn kein Windows-Dialog verfügbar ist (z. B. im Container)
+- Startoption `--host` und Umgebungsvariablen `YTMP3_MUSIC_DIR`, `YTMP3_BROWSE_ROOT`, `YTMP3_HOST_ROOT`, `YTMP3_CONTAINER`
+- Neue Abhängigkeit `Send2Trash` (Papierkorb unter Windows)
+
+### Behoben
+- Tag-Editor: Bei mehreren markierten Dateien mit „verschiedenen Werten“ ließ sich ein Feld (z. B. Tracknummer) nicht für alle leeren. Jedes Feld hat jetzt „Leeren“ (×) und „Wiederherstellen“; geänderte bzw. zu löschende Felder sind markiert
+
 ## [1.0.0] – 2026-11-13
 
 Erste installierbare Version.

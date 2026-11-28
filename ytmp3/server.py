@@ -15,13 +15,13 @@ from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import APP_NAME, __version__, ai, analysis, cutter, dialogs, downloader, musicbrainz, pipeline, tracklist
+from . import APP_NAME, __version__, ai, analysis, cutter, dialogs, downloader, duplicates, musicbrainz, pipeline, tracklist
 from .config import SettingsStore
 from .errors import AppError
 from .ffmpeg_util import ffmpeg_version, find_ffmpeg, set_ffmpeg_override
 from .history import History
 from .jobs import STEPS, JobManager
-from .paths import app_data_dir, local_data_dir, logs_dir, web_dir
+from .paths import THIS_PC, app_data_dir, container_to_host, host_root, host_to_container, local_data_dir, logs_dir, web_dir
 from .tagger import FIELD_KEYS, FIELD_LABELS
 from .tagtools import ToolSession, scan_folder, transform_texts
 from .templates import PLACEHOLDERS, unknown_placeholders
@@ -40,6 +40,7 @@ class AppState:
         self.history = History()
         self.jobs = JobManager(self.settings, self.history, start_worker=start_worker)
         self.tools = ToolSession(local_data_dir() / "undo")
+        self.dupes = duplicates.DuplicateFinder()
         self.update_state: dict[str, Any] = {"running": False, "result": None, "error": None}
 
     def auto_update_ytdlp(self) -> None:
@@ -64,6 +65,142 @@ class AppState:
 
 def _err(status: int, message: str, detail: str = "") -> JSONResponse:
     return JSONResponse({"error": message, "detail": detail}, status_code=status)
+
+
+def _browse_root() -> Path | None:
+    root = os.environ.get("YTMP3_BROWSE_ROOT")
+    return Path(root).resolve() if root else None
+
+
+def _list_dirs(path: str) -> dict[str, Any]:
+    """Unterordner für den Ordner-Auswahldialog der Oberfläche (Rückfall ohne nativen Dialog).
+
+    Im Docker-Container sind die Laufwerke des Rechners unter /host eingebunden; nach außen
+    erscheinen sie als Windows-Pfade (F:\\Musik), eingegebene Windows-Pfade werden übersetzt.
+    """
+    hroot = host_root()
+    root = _browse_root()
+    if hroot is not None:
+        path = host_to_container(path)
+    roots: list[dict[str, str]] = []
+    if hroot is not None:
+        base = Path(str(hroot))
+        drives = sorted(d.name for d in base.iterdir() if d.is_dir()) if base.is_dir() else []
+        roots = [{"name": f"{d}:", "path": f"{d}:\\"} for d in drives]
+        music = os.environ.get("YTMP3_MUSIC_DIR")
+        if music and Path(music).parent.is_dir():
+            roots.insert(0, {"name": "Musik", "path": container_to_host(str(Path(music).parent))})
+        roots.insert(0, {"name": THIS_PC, "path": ""})
+    elif root is not None:
+        roots = [{"name": str(root), "path": str(root)}]
+    elif os.name == "nt":
+        import string
+
+        roots = [{"name": f"{d}:\\", "path": f"{d}:\\"} for d in string.ascii_uppercase if Path(f"{d}:\\").exists()]
+        roots.insert(0, {"name": "Musik", "path": str(Path.home() / "Music")})
+    else:
+        roots = [{"name": "Persönlicher Ordner", "path": str(Path.home())}, {"name": "/", "path": "/"}]
+    if not path:
+        path = roots[0]["path"] if roots and hroot is None else str(hroot or Path.home())
+    p = Path(path).expanduser()
+    try:
+        p = p.resolve()
+    except OSError:
+        pass
+    if root is not None and p != root and root not in p.parents:
+        p = root
+    if not p.is_dir():
+        raise AppError(f"Der Ordner „{container_to_host(str(p)) or path}“ existiert nicht.")
+    dirs = []
+    audio = 0
+    try:
+        for e in sorted(p.iterdir(), key=lambda e: e.name.lower()):
+            try:
+                if e.is_dir():
+                    if not e.name.startswith((".", "$")) and e.name != "System Volume Information":
+                        name = f"{e.name}:" if hroot is not None and p == Path(str(hroot)) else e.name
+                        dirs.append({"name": name, "path": container_to_host(str(e))})
+                elif e.suffix.lower() in duplicates.ALL_EXTS:
+                    audio += 1
+            except OSError:
+                continue
+    except PermissionError as exc:
+        raise AppError("Auf diesen Ordner besteht kein Zugriff.") from exc
+    parent = None
+    if p.parent != p and (root is None or p != root):
+        parent = container_to_host(str(p.parent))
+    shown = container_to_host(str(p))
+    return {"path": shown, "label": shown or THIS_PC, "parent": parent, "dirs": dirs, "audio_files": audio, "roots": roots}
+
+_SKIP_DIRS = {"windows", "program files", "program files (x86)", "programdata", "appdata", "$recycle.bin",
+              "system volume information", "node_modules", "__pycache__", "site-packages", ".git", ".venv", "venv"}
+
+
+def _fold(s: str) -> str:
+    import unicodedata
+
+    s = unicodedata.normalize("NFKD", s)
+    return "".join(c for c in s if not unicodedata.combining(c)).casefold()
+
+
+def _search_dirs(query: str, path: str = "", budget: float = 8.0, limit: int = 60) -> dict[str, Any]:
+    """Sucht Ordner nach Namen (wie die Windows-Suche) – Breitensuche, flache Treffer zuerst, mit Zeitlimit."""
+    from collections import deque
+
+    words = [_fold(w) for w in (query or "").split() if w.strip()]
+    if not words:
+        raise AppError("Bitte einen Suchbegriff eingeben.")
+    hroot = host_root()
+    broot = _browse_root()
+    if hroot is not None:
+        base = Path(host_to_container(path))
+    elif path:
+        base = Path(path)
+    elif os.name == "nt":
+        import string
+
+        base = None
+    else:
+        base = Path.home()
+    if base is not None:
+        if broot is not None and base != broot and broot not in base.parents:
+            base = broot
+        if not base.is_dir():
+            raise AppError("Der Suchbereich existiert nicht.")
+        starts = [base]
+    else:
+        starts = [Path(f"{d}:\\") for d in string.ascii_uppercase if Path(f"{d}:\\").exists()]
+    queue = deque((s, 0) for s in starts)
+    results: list[dict[str, str]] = []
+    deadline = time.monotonic() + budget
+    timed_out = False
+    while queue:
+        if time.monotonic() > deadline:
+            timed_out = True
+            break
+        d, depth = queue.popleft()
+        try:
+            entries = sorted(os.scandir(d), key=lambda e: e.name.lower())
+        except OSError:
+            continue
+        for e in entries:
+            try:
+                if not e.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                continue
+            name = e.name
+            if name.startswith((".", "$")) or name.lower() in _SKIP_DIRS:
+                continue
+            folded = _fold(name)
+            if all(w in folded for w in words):
+                shown = container_to_host(e.path)
+                results.append({"name": name, "path": shown, "parent": container_to_host(str(Path(e.path).parent))})
+                if len(results) >= limit:
+                    return {"results": results, "truncated": True, "timed_out": False}
+            if depth < 14:
+                queue.append((Path(e.path), depth + 1))
+    return {"results": results, "truncated": False, "timed_out": timed_out}
 
 
 def create_app(state: AppState, token: str, allowed_hosts: tuple[str, ...] = ("127.0.0.1", "localhost")) -> FastAPI:
@@ -98,6 +235,7 @@ def create_app(state: AppState, token: str, allowed_hosts: tuple[str, ...] = ("1
     def index() -> HTMLResponse:
         html = (web / "index.html").read_text(encoding="utf-8")
         html = html.replace("{{TOKEN}}", token).replace("{{VERSION}}", __version__)
+        html = html.replace("{{CONTAINER}}", "true" if duplicates.in_container() else "false")
         return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
     # ============================================================ System
@@ -117,6 +255,7 @@ def create_app(state: AppState, token: str, allowed_hosts: tuple[str, ...] = ("1
             "logs_dir": str(logs_dir()),
             "temp_dir": str(state.jobs.temp_root),
             "python": sys.version.split()[0],
+            "container": duplicates.in_container(),
             "update": state.update_state,
             "steps": [{"id": s[0], "label": s[1]} for s in STEPS],
             "placeholders": [{"name": n, "desc": d} for n, d in PLACEHOLDERS],
@@ -170,7 +309,7 @@ def create_app(state: AppState, token: str, allowed_hosts: tuple[str, ...] = ("1
 
     @app.post("/api/files/scan")
     def scan(payload: dict = Body(...)) -> dict:
-        return {"paths": scan_folder(payload.get("folder") or "", bool(payload.get("recursive", True)))}
+        return {"paths": scan_folder(host_to_container(payload.get("folder") or ""), bool(payload.get("recursive", True)))}
 
     # ============================================================ Einstellungen
     @app.get("/api/settings")
@@ -557,6 +696,44 @@ def create_app(state: AppState, token: str, allowed_hosts: tuple[str, ...] = ("1
     @app.post("/api/rename/undo")
     def rename_undo() -> dict:
         return {"restored": state.tools.rename_undo()}
+
+    # ============================================================ Ordner durchsuchen (ohne nativen Dialog, z. B. im Docker-Container)
+    @app.get("/api/fs/list")
+    def fs_list(path: str = "") -> dict:
+        return _list_dirs(path)
+
+    @app.get("/api/fs/search")
+    def fs_search(q: str = "", path: str = "") -> dict:
+        return _search_dirs(q, path)
+
+    # ============================================================ Duplikate
+    @app.post("/api/duplicates/scan")
+    def dupes_scan(payload: dict = Body(...)) -> dict:
+        return state.dupes.start(host_to_container(payload.get("folder") or ""), duplicates.Options.from_payload(payload))
+
+    @app.get("/api/duplicates/status")
+    def dupes_status() -> dict:
+        return state.dupes.status()
+
+    @app.post("/api/duplicates/cancel")
+    def dupes_cancel() -> dict:
+        state.dupes.cancel()
+        return {"ok": True}
+
+    @app.post("/api/duplicates/delete")
+    def dupes_delete(payload: dict = Body(...)) -> dict:
+        return state.dupes.delete(payload.get("paths") or [], payload.get("mode") or "")
+
+    @app.post("/api/duplicates/undo")
+    def dupes_undo() -> dict:
+        return state.dupes.undo()
+
+    @app.get("/api/duplicates/audio")
+    def dupes_audio(path: str) -> FileResponse:
+        if not state.dupes.is_known(path) or not Path(path).is_file():
+            raise HTTPException(404, "Datei nicht im Suchergebnis")
+        media = mimetypes.guess_type(path)[0] or "audio/mpeg"
+        return FileResponse(path, media_type=media)
 
     # ============================================================ Verlauf
     @app.get("/api/history")

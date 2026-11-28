@@ -6,6 +6,7 @@ import * as queueView from "./views/queue.js";
 import * as jobView from "./views/job.js";
 import * as tagsView from "./views/tags.js";
 import * as toolsView from "./views/tools.js";
+import * as dupesView from "./views/duplicates.js";
 import * as historyView from "./views/history.js";
 import * as settingsView from "./views/settings.js";
 
@@ -15,6 +16,7 @@ const ROUTES = {
   job: { mod: jobView, nav: "queue" },
   tags: { mod: tagsView, nav: "tags" },
   tools: { mod: toolsView, nav: "tools" },
+  dupes: { mod: dupesView, nav: "dupes" },
   history: { mod: historyView, nav: "history" },
   settings: { mod: settingsView, nav: "settings" },
 };
@@ -24,6 +26,7 @@ const NAV = [
   { id: "queue", label: "Warteschlange", icon: "queue", tip: "Alle Aufträge mit Status" },
   { id: "tags", label: "Tag-Editor", icon: "tag", tip: "Tags mehrerer Dateien bearbeiten" },
   { id: "tools", label: "Werkzeuge", icon: "tools", tip: "Einzelfunktionen: Download, Trackliste, Schneiden, Umbenennen" },
+  { id: "dupes", label: "Duplikate", icon: "layers", tip: "Doppelte und ähnliche MP3-Dateien in einem Ordner finden" },
   { sep: true },
   { id: "history", label: "Verlauf", icon: "history", tip: "Bereits verarbeitete URLs" },
   { id: "settings", label: "Einstellungen", icon: "settings", tip: "Speicherort, Audio, Erkennung, Tags, Profile" },

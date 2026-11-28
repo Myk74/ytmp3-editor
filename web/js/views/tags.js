@@ -164,15 +164,34 @@ export function mount(root, ctx) {
     for (const [key, label] of FIELDS) {
       const vals = new Set(sel.map((it) => it.tags?.[key] || ""));
       const mixed = vals.size > 1;
-      const inp = h(`input.input${mixed ? ".mixed" : ""}`, { value: mixed ? "" : [...vals][0], placeholder: mixed ? "‹verschiedene Werte›" : "" });
-      inp.addEventListener("change", () => {
-        sel.forEach((it) => { it.tags[key] = inp.value; it.dirty = JSON.stringify(it.tags) !== JSON.stringify(it.orig) || it.cover !== "keep"; });
-        renderTable();
-        const dirty = items.filter((i) => i.dirty).length;
-        saveBtn.disabled = !dirty;
-        saveBtn.querySelector("span").textContent = dirty ? `Speichern (${dirty})` : "Speichern";
+      const value = mixed ? "" : [...vals][0];
+      const changed = sel.some((it) => (it.tags?.[key] || "") !== (it.orig?.[key] || ""));
+      const cleared = changed && !mixed && !value;
+      const inp = h(`input.input${mixed ? ".mixed" : ""}${changed ? ".changed" : ""}`, {
+        value,
+        placeholder: cleared ? "‹wird gelöscht›" : mixed ? "‹verschiedene Werte›" : "",
+        "data-tip": changed ? "Geändert – wird beim Speichern geschrieben" : undefined,
       });
-      panel.appendChild(h("div.field", { style: { marginBottom: "8px" } }, h("label", {}, label), inp));
+      inp.addEventListener("change", () => {
+        apply(sel, key, inp.value);
+        inp.classList.add("changed");
+        inp.classList.toggle("mixed", false);
+        renderTable();
+        updateSave();
+      });
+      const hasValue = sel.some((it) => it.tags?.[key]);
+      const clear = iconBtn("x", sel.length > 1 ? `${label} bei allen ${sel.length} markierten Dateien leeren` : `${label} leeren`, () => {
+        apply(sel, key, "");
+        render();
+      }, "sm");
+      clear.disabled = !hasValue;
+      const revert = changed ? iconBtn("undo", "Ursprüngliche Werte wiederherstellen", () => {
+        sel.forEach((it) => { it.tags[key] = it.orig?.[key] || ""; markDirty(it); });
+        render();
+      }, "sm") : null;
+      panel.appendChild(h("div.field", { style: { marginBottom: "8px" } },
+        h("label", {}, label),
+        h("div.row", { style: { flexWrap: "nowrap", gap: "4px" } }, h("div.grow", {}, inp), revert, clear)));
     }
 
     const tools = h("div.row.wrap", { style: { marginTop: "12px", gap: "6px" } });
@@ -183,6 +202,20 @@ export function mount(root, ctx) {
       btn("Nummerieren", { size: "sm", icon: "queue", tip: "Tracknummern 1/n … n/n in Reihenfolge der Markierung vergeben", onClick: numberTracks }),
     );
     panel.appendChild(tools);
+  }
+
+  function markDirty(it) {
+    it.dirty = JSON.stringify(it.tags) !== JSON.stringify(it.orig) || it.cover !== "keep";
+  }
+
+  function apply(sel, key, value) {
+    sel.forEach((it) => { it.tags[key] = value; markDirty(it); });
+  }
+
+  function updateSave() {
+    const dirty = items.filter((i) => i.dirty).length;
+    saveBtn.disabled = !dirty;
+    saveBtn.querySelector("span").textContent = dirty ? `Speichern (${dirty})` : "Speichern";
   }
 
   async function transform(op, caseMode) {

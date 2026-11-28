@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 APP_DIR_NAME = "YTMP3Editor"
 
@@ -47,7 +48,8 @@ def default_temp_dir() -> Path:
 
 
 def default_music_dir() -> Path:
-    return Path.home() / "Music" / "YTMP3"
+    override = os.environ.get("YTMP3_MUSIC_DIR")  # z. B. im Docker-Container
+    return Path(override) if override else Path.home() / "Music" / "YTMP3"
 
 
 def packages_dir() -> Path:
@@ -71,3 +73,44 @@ def resource_dir() -> Path:
 
 def web_dir() -> Path:
     return resource_dir() / "web"
+
+
+# ------------------------------------------------------------------ Docker: Laufwerke des Rechners unter /host
+_DRIVE_RX = re.compile(r"^([A-Za-z]):(?:[\\/](.*))?$")
+THIS_PC = "Dieser PC"
+
+
+def host_root() -> PurePosixPath | None:
+    """Im Container eingebundene Windows-Laufwerke (z. B. /host/F = F:\\), sonst None."""
+    r = os.environ.get("YTMP3_HOST_ROOT")
+    return PurePosixPath(r) if r else None
+
+
+def host_to_container(p: str) -> str:
+    """„F:\\Musik“ → „/host/F/Musik“ (nur im Container; sonst unverändert)."""
+    root = host_root()
+    s = (p or "").strip().strip('"')
+    if root is None:
+        return s
+    if s in ("", THIS_PC):
+        return str(root)
+    m = _DRIVE_RX.match(s)
+    if not m:
+        return s
+    rest = (m.group(2) or "").replace("\\", "/").strip("/")
+    target = root / m.group(1).upper()
+    return str(target / rest) if rest else str(target)
+
+
+def container_to_host(p: str) -> str:
+    """„/host/F/Musik“ → „F:\\Musik“, „/host“ → „“ (Laufwerksliste)."""
+    root = host_root()
+    if root is None or not p:
+        return p
+    try:
+        rel = PurePosixPath(p).relative_to(root)
+    except ValueError:
+        return p
+    if not rel.parts:
+        return ""
+    return f"{rel.parts[0]}:\\" + "\\".join(rel.parts[1:])

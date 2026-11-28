@@ -41,7 +41,7 @@ datas = [(str(ROOT / "web"), "web")]
 datas += collect_data_files("imageio_ffmpeg")  # mitgeliefertes ffmpeg.exe
 datas += copy_metadata("yt-dlp")  # Versionsvergleich mit nachgeladenen yt-dlp-Versionen
 
-hiddenimports = collect_submodules("uvicorn") + ["imageio_ffmpeg.binaries", "keyring.backends.Windows"]
+hiddenimports = collect_submodules("uvicorn") + collect_submodules("send2trash") + ["imageio_ffmpeg.binaries", "keyring.backends.Windows"]
 
 a = Analysis(  # noqa: F821
     [str(ROOT / "installer" / "launcher.py")],

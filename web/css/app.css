@@ -791,3 +791,30 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after { animation-durati
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
 }
+
+/* ------------------------------------------------------------------ Duplikate */
+.dup-section-label { margin: 16px 0 8px; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--text-faint, var(--text-dim)); }
+.dup-criteria { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.dup-advanced { margin-top: 14px; }
+.dup-advanced summary { cursor: pointer; font-size: 13px; color: var(--text-dim); user-select: none; }
+.dup-advanced[open] summary { margin-bottom: 12px; }
+.dup-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; position: sticky; top: 0; z-index: 3; padding: 10px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
+.dup-groups { display: flex; flex-direction: column; gap: 12px; }
+.dup-group { padding: 14px 16px; }
+.dup-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.dup-table td { vertical-align: middle; }
+.dup-table .dup-name { max-width: 380px; }
+.dup-table .dup-name svg { width: 12px; height: 12px; vertical-align: -1px; }
+.dup-table tr.dup-marked td { background: rgba(239, 68, 68, .08); }
+.dup-table tr.dup-marked .dup-name b { text-decoration: line-through; text-decoration-color: var(--err); }
+.dup-table td.ellipsis { max-width: 260px; }
+.folder-list { max-height: 46vh; overflow: auto; border: 1px solid var(--border); border-radius: 12px; padding: 4px; }
+.folder-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.folder-item:hover { background: var(--accent-soft); color: var(--accent); }
+.folder-item svg { width: 16px; height: 16px; color: var(--accent); flex: none; }
+.dup-table .num { width: auto; white-space: nowrap; text-align: right; }
+.dup-results { margin-top: 16px; }
+.dup-unsure { background: rgba(245, 158, 11, .12); color: var(--warn); }
+.dup-toolbar .select { width: auto; }
+.input.changed { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.input.changed::placeholder { color: var(--err); font-style: italic; opacity: .85; }

@@ -79,6 +79,7 @@ build.bat                                             :: Installer der neuen Ver
 | Editor | Wellenform mit Übersicht und Zoom, Marken ziehen (rasten an Stille ein, Alt = ohne), Doppelklick = neue Marke, verknüpfte Tracktabelle, Albumdaten, Cover, Rückgängig/Wiederholen, Vorschau aller Dateinamen und Tags |
 | Tag-Editor | mehrere Dateien, Mehrfachbearbeitung, Cover setzen/entfernen, Bereinigen, Aufteilen, Nummerieren, Rückgängig |
 | Werkzeuge | Nur herunterladen · Trackliste holen (URL/Text, als Text oder Cue kopieren) · Lokale Datei schneiden · Umbenennen/Verschieben (mit Rückgängig) |
+| Duplikate | Ordner mit MP3-Dateien prüfen: gleicher Inhalt, gleiche Audiodaten mit anderen Tags, ähnlicher Klang (akustischer Fingerabdruck), gleiche Tags, ähnlicher Dateiname. Gruppen mit Empfehlung, welche Datei bleibt, Anhören, Entfernen nur nach Auswahl (Papierkorb, Ordner `_Duplikate` mit Rückgängig, oder endgültig) |
 | Verlauf | verarbeitete URLs, erneut verarbeiten |
 | Einstellungen | Speicherort, Audio, Erkennung, Tags, Profile (Album, DJ-Mix, Hörbuch, eigene) |
 
@@ -87,6 +88,88 @@ Alle Schaltflächen haben Hover-Effekte und Tooltips; Seitenwechsel sind animier
 ### Tastenkürzel im Editor
 
 `Leertaste` Abspielen/Pause · `Enter` ab Marke abspielen · `P` Schnitt anhören (±3 s) · `M` Marke setzen · `Entf` Marke löschen · `←/→` vorherige/nächste Marke · `Shift+←/→` ±0,1 s · `Alt+←/→` ±1 s · `+`/`−`/`0` Zoom · `Strg+Z`/`Strg+Y` Rückgängig/Wiederholen · `Strg+S` Schneiden & Speichern · `?` Übersicht
+
+## Duplikate finden
+
+*Duplikate → Ordner wählen → Duplikate suchen.* Verglichen wird – ähnlich wie bei AntiTwin – auf mehreren Ebenen; jede lässt sich einzeln abschalten:
+
+| Vergleich | Erkennt | Wie |
+|---|---|---|
+| Gleicher Inhalt | Byte-gleiche Kopien | Prüfsumme (nur bei gleicher Dateigröße) |
+| Gleiche Audiodaten | gleiche MP3, nur andere Tags/Cover | Prüfsumme ohne ID3v1/v2-, APE- und Lyrics3-Tags |
+| Ähnlicher Klang | dieselbe Aufnahme in anderer Bitrate, anderem Format, lauter/leiser, mit Stille am Anfang | akustischer Fingerabdruck der ersten 120 s (32-Bit-Energiedifferenzen je 46 ms, Abgleich mit Zeitversatz); Schwelle einstellbar, Standard 60 % |
+| Gleiche Tags | gleicher Künstler + Titel bei ähnlicher Länge | normalisierter Vergleich (Groß-/Kleinschreibung, Akzente, „feat.“ …) |
+| Ähnlicher Dateiname | „Titel (1)“, „Titel - Kopie“, „01 - Titel“, „Titel (Official Video)“ | Normalisierung + Ähnlichkeitsmaß; Zahlen müssen übereinstimmen („Teil 2“ ≠ „Teil 3“) |
+
+- Zusammengehörige Dateien bilden eine Gruppe. Je Gruppe wird die Datei mit der besten Qualität (Bitrate, vollständige Tags, kein „(1)“/„Kopie“) als **behalten** empfohlen.
+- **Vorschlag markieren** markiert nur Dateien, die über Inhalt oder Klang sicher gleich sind. Treffer nur nach Name oder Tags (z. B. eine Live-Version mit gleichen Tags) sind mit „bitte anhören“ gekennzeichnet und werden nie automatisch markiert.
+- Gelöscht wird nur, was du markierst und bestätigst; aus jeder Gruppe bleibt mindestens eine Datei erhalten. Der Ordner `_Duplikate` wird bei späteren Suchen übersprungen.
+
+## Docker
+
+Die App läuft auch als Container – die Oberfläche öffnet sich dann im Browser unter <http://localhost:8765/>. Voraussetzung: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+```bat
+docker-start.bat          :: baut das Image, startet den Container, öffnet den Browser
+docker-start.bat stop     :: Container beenden
+```
+
+- Alle lokalen Laufwerke (außer C:) und der eigene Benutzerordner werden eingebunden (`tools\docker-drives.ps1` erzeugt dazu `docker-compose.override.yml`). Im Programm erscheinen sie als normale Windows-Pfade: Ordner über „Ordner wählen → Dieser PC“ auswählen oder z. B. `F:\Musik` direkt eintippen.
+- Neue Laufwerke? Einfach `docker-start.bat` erneut ausführen.
+- Einstellungen, Verlauf und Temp-Dateien liegen im Docker-Volume `ytmp3-data`.
+- Der Port ist nur von diesem Rechner aus erreichbar (`127.0.0.1:8765`). Papierkorb gibt es im Container nicht – dort stehen „Nach `_Duplikate` verschieben“ und „Endgültig löschen“ zur Wahl.
+- Dateien: `Dockerfile`, `docker-compose.yml`, `requirements-docker.txt`, `docker-start.bat`, `tools\docker-drives.ps1`.
+
+### Fertiges Image mit Docker Compose (ohne Quellcode)
+
+Zu jeder Version gibt es ein fertiges Image für `linux/amd64` und `linux/arm64`:
+
+| Registry | Image |
+|---|---|
+| GitHub | `ghcr.io/myk74/ytmp3-editor` |
+| Docker Hub | optional, siehe unten |
+
+Tags: `latest`, `1.1`, `1.1.0`. Eine Datei `docker-compose.yml` in einem beliebigen Ordner anlegen:
+
+```yaml
+services:
+  ytmp3:
+    image: ghcr.io/myk74/ytmp3-editor:latest
+    container_name: ytmp3-editor
+    ports:
+      - "127.0.0.1:8765:8765"        # Oberfläche: http://localhost:8765/ (nur dieser Rechner)
+    volumes:
+      - ytmp3-data:/data             # Einstellungen, Verlauf, Temp-Dateien
+      # Ordner des Rechners unter /host/<Laufwerk>/… einbinden – im Programm erscheinen sie als Windows-Pfade:
+      - "C:/Users/DeinName/Music:/host/C/Users/DeinName/Music"
+      - "F:/:/host/F"
+      # Linux/macOS: - "/home/deinname/Musik:/host/music"
+    environment:
+      YTMP3_MUSIC_DIR: /host/C/Users/DeinName/Music/YTMP3   # Standard-Zielordner
+    restart: unless-stopped
+
+volumes:
+  ytmp3-data:
+```
+
+```bash
+docker compose up -d        # starten (lädt das Image beim ersten Mal)
+docker compose pull && docker compose up -d   # auf die neueste Version aktualisieren
+docker compose down         # beenden
+```
+
+Ohne Compose: `docker run -d -p 127.0.0.1:8765:8765 -v ytmp3-data:/data -v "F:/:/host/F" ghcr.io/myk74/ytmp3-editor:latest`
+
+Das Image entsteht automatisch über GitHub Actions (`.github/workflows/docker.yml`), sobald ein Versions-Tag `vX.Y.Z` hochgeladen wird – lokal ist dafür kein Docker nötig. Für Docker Hub müssen im GitHub-Repository die Variable `DOCKERHUB_USERNAME` und das Secret `DOCKERHUB_TOKEN` (Docker-Hub-Zugriffstoken) gesetzt sein.
+
+## Veröffentlichen (Release)
+
+```bat
+.venv\Scripts\python tools\version.py minor --tag     :: Version erhöhen, Commit + Tag
+build.bat                                            :: dist\YTMP3Editor-Setup-<Version>.exe
+git push --follow-tags                               :: Code + Tag hochladen → Docker-Image wird gebaut
+gh release create v<Version> dist\YTMP3Editor-Setup-<Version>.exe --notes-file <Notizen>
+```
 
 ## Platzhalter
 
@@ -119,6 +202,7 @@ ytmp3/
   cutter.py       M4 Schneiden/Kodieren mit FFmpeg, Fades, Kopieren ohne Neukodierung, ReplayGain
   storage.py      M5 Benennungsschema, Konflikte, M3U, Cue-Sheet
   tagger.py       M6 Tags für MP3 (ID3v2.3/2.4), M4A, Opus, FLAC
+  duplicates.py   Duplikat-Finder: Prüfsummen, Audio ohne Tags, akustischer Fingerabdruck, Tags, Dateinamen
   ai.py           Stufe 3: Textauswertung mit Claude (Zustimmung, Schlüssel im keyring)
   musicbrainz.py  Stufe 3: MusicBrainz-Suche/-Abgleich, Cover Art Archive
   pipeline.py     Gesamtablauf und Editor-Aktionen

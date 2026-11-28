@@ -14,3 +14,6 @@ dist/
 
 # Lokale Claude-Code-Einstellungen
 .claude/settings.local.json
+
+# Docker (von docker-start.bat erzeugt, rechnerspezifisch)
+docker-compose.override.yml

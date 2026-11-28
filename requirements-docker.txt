@@ -1,0 +1,9 @@
+# Abhängigkeiten für das Docker-Image (Linux, ohne Desktop-Fenster; FFmpeg kommt aus dem Betriebssystem)
+yt-dlp>=2025.1.1
+mutagen>=1.47
+numpy>=2.0
+Pillow>=10.0
+fastapi>=0.115
+uvicorn>=0.30
+anthropic>=2.8
+keyring>=25.0
