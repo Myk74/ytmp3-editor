@@ -10,6 +10,8 @@ Neue Einträge kommen unter „Unveröffentlicht“; `python tools/version.py mi
 
 ## [Unveröffentlicht]
 
+## [1.2.0] – 2026-11-28
+
 ### Geändert
 - **Docker ist ein reiner Server-Container:** keine Beschränkung auf `localhost`/`127.0.0.1` mehr – Zugriff über IP, Gerätenamen, Handy und Reverse-Proxy (z. B. Synology) funktioniert ohne Einstellung. `YTMP3_ALLOWED_HOSTS` ist nur noch eine optionale Einschränkung
 - Docker: normale Linux-Pfade statt Windows-Laufwerksanzeige; Standard-Volumes `/data` (Einstellungen) und `/music` (Zielordner); `docker-compose.yml` vereinfacht, Port im Netzwerk freigegeben
