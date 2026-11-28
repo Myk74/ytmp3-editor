@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YTMP3 Editor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c5cff'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M7 18v-4M11 22V10M15 19v-6M19 24V8M23 20v-8' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script>
+    window.APP_TOKEN = "{{TOKEN}}";
+    window.APP_VERSION = "{{VERSION}}";
+  </script>
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar">
+      <div class="brand" data-tip="YTMP3 Editor – Audio laden, zerlegen, taggen">
+        <div class="brand-logo">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg)"/><path class="bars" d="M7 18v-4M11 22V10M15 19v-6M19 24V8M23 20v-8" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </div>
+        <div class="brand-text"><strong>YTMP3</strong><span>Editor</span></div>
+      </div>
+      <nav class="nav" id="nav">
+        <span class="nav-indicator" id="nav-indicator"></span>
+      </nav>
+      <div class="sidebar-foot">
+        <button class="icon-btn" id="theme-toggle" data-tip="Design wechseln (hell / dunkel)"></button>
+        <button class="icon-btn" id="shortcuts-btn" data-tip="Tastenkürzel anzeigen (?)"></button>
+        <span class="version" id="version"></span>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="page-title">Start</h1>
+          <p id="page-sub"></p>
+        </div>
+        <div class="topbar-actions" id="topbar-actions"></div>
+      </header>
+      <div class="view-host" id="view-host"></div>
+    </main>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="tooltip" id="tooltip" role="tooltip"></div>
+  <div id="modal-root"></div>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

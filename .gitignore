@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Build (installer\build.py)
+build/
+dist/
+
+# Laufzeit
+*.part
+*.log
+
+# Lokale Claude-Code-Einstellungen
+.claude/settings.local.json
