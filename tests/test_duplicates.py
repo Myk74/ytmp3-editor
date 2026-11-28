@@ -285,3 +285,20 @@ def test_api_folder_search(client, monkeypatch, tmp_path):
     r = client.get("/api/fs/search", headers=H(), params={"q": "deep house", "path": "F:\\Mykola"}).json()
     assert [x["path"] for x in r["results"]] == ["F:\\Mykola\\Audio\\Deep House"]
     assert client.get("/api/fs/search", headers=H(), params={"q": " "}).status_code == 400
+
+
+def test_named_host_folders(client, monkeypatch, tmp_path):
+    """NAS: /volume1/music:/host/Musik erscheint als „Musik“, Pfade „Musik:\YTMP3“."""
+    from ytmp3 import paths
+
+    host = tmp_path / "host"
+    (host / "Musik" / "YTMP3").mkdir(parents=True)
+    (host / "F").mkdir()
+    monkeypatch.setenv("YTMP3_HOST_ROOT", "/host")
+    assert paths.host_to_container("f:\\x") == "/host/F/x"
+    assert paths.host_to_container("Musik:\\YTMP3") == "/host/Musik/YTMP3"
+    assert paths.container_to_host("/host/Musik/YTMP3") == "Musik:\\YTMP3"
+    assert paths.container_to_host("/host/Musik") == "Musik:\\"
+    assert paths.drive_label("F") == "F:" and paths.drive_label("Musik") == "Musik"
+    monkeypatch.setenv("YTMP3_HOST_ROOT", str(host))
+    assert paths.host_to_container("musik:\\YTMP3").replace("\\", "/").endswith("/Musik/YTMP3")

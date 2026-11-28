@@ -76,7 +76,28 @@ def web_dir() -> Path:
 
 
 # ------------------------------------------------------------------ Docker: Laufwerke des Rechners unter /host
-_DRIVE_RX = re.compile(r"^([A-Za-z]):(?:[\\/](.*))?$")
+# „F:\\Musik“ (Laufwerksbuchstabe) oder „Musik:\\YTMP3“ (benannter Ordner unter /host, z. B. auf einem NAS)
+_DRIVE_RX = re.compile(r"^([A-Za-z][A-Za-z0-9 _.\-]*):(?:[\\/](.*))?$")
+
+
+def drive_label(name: str) -> str:
+    """Anzeige eines Eintrags unter /host: „F“ → „F:“, „Musik“ → „Musik“."""
+    return f"{name}:" if len(name) == 1 else name
+
+
+def _host_entry(root: PurePosixPath, name: str) -> PurePosixPath:
+    """Buchstaben groß; Namen wie eingebunden (Groß-/Kleinschreibung der Eingabe egal)."""
+    if len(name) == 1:
+        return root / name.upper()
+    try:
+        for d in Path(str(root)).iterdir():
+            if d.name.casefold() == name.casefold():
+                return root / d.name
+    except OSError:
+        pass
+    return root / name
+
+
 THIS_PC = "Dieser PC"
 
 
@@ -98,7 +119,7 @@ def host_to_container(p: str) -> str:
     if not m:
         return s
     rest = (m.group(2) or "").replace("\\", "/").strip("/")
-    target = root / m.group(1).upper()
+    target = _host_entry(root, m.group(1).strip())
     return str(target / rest) if rest else str(target)
 
 

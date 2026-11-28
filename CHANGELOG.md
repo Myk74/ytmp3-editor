@@ -10,6 +10,9 @@ Neue Einträge kommen unter „Unveröffentlicht“; `python tools/version.py mi
 
 ## [Unveröffentlicht]
 
+### Neu
+- Docker: Ordner unter `/host` dürfen Namen statt Laufwerksbuchstaben haben (z. B. `/volume1/music:/host/Musik`); sie erscheinen im Programm als „Musik“ mit Pfaden wie `Musik:\YTMP3`
+
 ## [1.1.1] – 2026-11-28
 
 ### Neu

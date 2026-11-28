@@ -21,7 +21,7 @@ from .errors import AppError
 from .ffmpeg_util import ffmpeg_version, find_ffmpeg, set_ffmpeg_override
 from .history import History
 from .jobs import STEPS, JobManager
-from .paths import THIS_PC, app_data_dir, container_to_host, host_root, host_to_container, local_data_dir, logs_dir, web_dir
+from .paths import THIS_PC, app_data_dir, container_to_host, drive_label, host_root, host_to_container, local_data_dir, logs_dir, web_dir
 from .tagger import FIELD_KEYS, FIELD_LABELS
 from .tagtools import ToolSession, scan_folder, transform_texts
 from .templates import PLACEHOLDERS, unknown_placeholders
@@ -86,7 +86,7 @@ def _list_dirs(path: str) -> dict[str, Any]:
     if hroot is not None:
         base = Path(str(hroot))
         drives = sorted(d.name for d in base.iterdir() if d.is_dir()) if base.is_dir() else []
-        roots = [{"name": f"{d}:", "path": f"{d}:\\"} for d in drives]
+        roots = [{"name": drive_label(d), "path": f"{d}:\\"} for d in drives]
         music = os.environ.get("YTMP3_MUSIC_DIR")
         if music and Path(music).parent.is_dir():
             roots.insert(0, {"name": "Musik", "path": container_to_host(str(Path(music).parent))})
@@ -118,7 +118,7 @@ def _list_dirs(path: str) -> dict[str, Any]:
             try:
                 if e.is_dir():
                     if not e.name.startswith((".", "$")) and e.name != "System Volume Information":
-                        name = f"{e.name}:" if hroot is not None and p == Path(str(hroot)) else e.name
+                        name = drive_label(e.name) if hroot is not None and p == Path(str(hroot)) else e.name
                         dirs.append({"name": name, "path": container_to_host(str(e))})
                 elif e.suffix.lower() in duplicates.ALL_EXTS:
                     audio += 1

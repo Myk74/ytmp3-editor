@@ -129,7 +129,7 @@ Zu jeder Version gibt es ein fertiges Image für `linux/amd64` und `linux/arm64`
 | GitHub | `ghcr.io/myk74/ytmp3-editor` |
 | Docker Hub | `docker.io/vikiller94/ytmp3-editor` |
 
-Tags: `latest`, `1.1`, `1.1.0`. Eine Datei `docker-compose.yml` in einem beliebigen Ordner anlegen:
+Tags: `latest`, `1.1`, `1.1.2` (je Version). Eine Datei `docker-compose.yml` in einem beliebigen Ordner anlegen:
 
 ```yaml
 services:
@@ -140,10 +140,11 @@ services:
       - "127.0.0.1:8765:8765"        # Oberfläche: http://localhost:8765/ (nur dieser Rechner)
     volumes:
       - ytmp3-data:/data             # Einstellungen, Verlauf, Temp-Dateien
-      # Ordner des Rechners unter /host/<Laufwerk>/… einbinden – im Programm erscheinen sie als Windows-Pfade:
+      # Ordner unter /host/<Name> einbinden. Ein Buchstabe erscheint als Laufwerk (F:\), ein Name als
+      # eigener Eintrag unter „Dieser PC“ (Musik → Musik:\YTMP3):
       - "C:/Users/DeinName/Music:/host/C/Users/DeinName/Music"
       - "F:/:/host/F"
-      # Linux/macOS: - "/home/deinname/Musik:/host/music"
+      # NAS/Linux: - "/volume1/music:/host/Musik"
     environment:
       YTMP3_MUSIC_DIR: /host/C/Users/DeinName/Music/YTMP3   # Standard-Zielordner
     restart: unless-stopped
