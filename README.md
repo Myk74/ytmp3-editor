@@ -127,14 +127,14 @@ Zu jeder Version gibt es ein fertiges Image für `linux/amd64` und `linux/arm64`
 | Registry | Image |
 |---|---|
 | GitHub | `ghcr.io/myk74/ytmp3-editor` |
-| Docker Hub | optional, siehe unten |
+| Docker Hub | `docker.io/vikiller94/ytmp3-editor` |
 
 Tags: `latest`, `1.1`, `1.1.0`. Eine Datei `docker-compose.yml` in einem beliebigen Ordner anlegen:
 
 ```yaml
 services:
   ytmp3:
-    image: ghcr.io/myk74/ytmp3-editor:latest
+    image: ghcr.io/myk74/ytmp3-editor:latest   # oder vikiller94/ytmp3-editor:latest
     container_name: ytmp3-editor
     ports:
       - "127.0.0.1:8765:8765"        # Oberfläche: http://localhost:8765/ (nur dieser Rechner)
